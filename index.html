@@ -1,0 +1,1749 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Auto Cut — AI-Powered Video Editing</title>
+<meta name="description" content="Auto Cut uses AI to automatically remove silences, cut dead air, and produce polished videos in seconds. Built for creators, agencies, and podcasters.">
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300&display=swap" rel="stylesheet">
+
+<!-- GSAP + ScrollTrigger -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #080808;
+    --bg2: #0f0f0f;
+    --bg3: #161616;
+    --border: rgba(255,255,255,0.07);
+    --border-strong: rgba(255,255,255,0.13);
+    --text: #f0ede8;
+    --text-muted: rgba(240,237,232,0.45);
+    --text-subtle: rgba(240,237,232,0.25);
+    --accent: #c8f55a;
+    --accent2: #a8e040;
+    --accent-dim: rgba(200,245,90,0.12);
+    --accent-glow: rgba(200,245,90,0.08);
+    --radius: 12px;
+    --radius-lg: 20px;
+    --radius-xl: 28px;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  /* ── NOISE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+    opacity: 0.025;
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 900;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 48px;
+    background: rgba(8,8,8,0.72);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    transition: padding 0.3s;
+  }
+
+  .nav-logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 20px;
+    color: var(--text);
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    letter-spacing: -0.5px;
+  }
+
+  .nav-logo-icon {
+    width: 32px; height: 32px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .nav-logo-icon svg { width: 18px; height: 18px; }
+
+  .nav-links {
+    display: flex;
+    gap: 36px;
+    list-style: none;
+  }
+
+  .nav-links a {
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 400;
+    transition: color 0.2s;
+  }
+
+  .nav-links a:hover { color: var(--text); }
+
+  .nav-cta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .btn-nav {
+    padding: 9px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+    text-decoration: none;
+    font-family: 'DM Sans', sans-serif;
+  }
+
+  .btn-nav-ghost {
+    background: transparent;
+    color: var(--text-muted);
+    border: 1px solid var(--border-strong);
+  }
+
+  .btn-nav-ghost:hover { color: var(--text); border-color: rgba(255,255,255,0.25); }
+
+  .btn-nav-primary {
+    background: var(--accent);
+    color: #0a0a0a;
+    font-weight: 600;
+  }
+
+  .btn-nav-primary:hover { background: var(--accent2); transform: translateY(-1px); }
+
+  /* ── HERO ── */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 140px 24px 100px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero-glow {
+    position: absolute;
+    top: -200px; left: 50%;
+    transform: translateX(-50%);
+    width: 900px; height: 700px;
+    background: radial-gradient(ellipse at center, rgba(200,245,90,0.07) 0%, transparent 65%);
+    pointer-events: none;
+  }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px 6px 8px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(200,245,90,0.25);
+    border-radius: 100px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--accent);
+    margin-bottom: 32px;
+    letter-spacing: 0.3px;
+    opacity: 0;
+  }
+
+  .hero-badge-dot {
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse-dot 2s ease infinite;
+  }
+
+  @keyframes pulse-dot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.7); }
+  }
+
+  .hero h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(52px, 8vw, 96px);
+    font-weight: 800;
+    line-height: 0.95;
+    letter-spacing: -3px;
+    margin-bottom: 28px;
+    opacity: 0;
+    max-width: 900px;
+  }
+
+  .hero h1 em {
+    font-style: normal;
+    color: var(--accent);
+    display: block;
+  }
+
+  .hero-sub {
+    font-size: clamp(16px, 2vw, 20px);
+    color: var(--text-muted);
+    max-width: 520px;
+    margin-bottom: 48px;
+    font-weight: 300;
+    line-height: 1.6;
+    opacity: 0;
+  }
+
+  .hero-actions {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    opacity: 0;
+    margin-bottom: 72px;
+  }
+
+  .btn-primary {
+    padding: 15px 32px;
+    background: var(--accent);
+    color: #0a0a0a;
+    border: none;
+    border-radius: var(--radius);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'DM Sans', sans-serif;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn-primary:hover { background: var(--accent2); transform: translateY(-2px); box-shadow: 0 16px 48px rgba(200,245,90,0.2); }
+
+  .btn-secondary {
+    padding: 15px 32px;
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    font-size: 15px;
+    font-weight: 400;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'DM Sans', sans-serif;
+    text-decoration: none;
+  }
+
+  .btn-secondary:hover { border-color: rgba(255,255,255,0.25); background: rgba(255,255,255,0.04); }
+
+  /* ── HERO VIDEO MOCKUP ── */
+  .hero-mockup {
+    width: 100%;
+    max-width: 860px;
+    opacity: 0;
+    position: relative;
+  }
+
+  .mockup-frame {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    overflow: hidden;
+    box-shadow: 0 80px 200px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.03);
+  }
+
+  .mockup-topbar {
+    background: var(--bg3);
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .topbar-dots { display: flex; gap: 6px; }
+  .topbar-dots span {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+  }
+  .dot-r { background: #ff5f57; }
+  .dot-y { background: #febc2e; }
+  .dot-g { background: #28c840; }
+
+  .topbar-title {
+    font-size: 12px;
+    color: var(--text-subtle);
+    flex: 1;
+    text-align: center;
+    font-weight: 400;
+    letter-spacing: 0.3px;
+  }
+
+  .mockup-body {
+    display: grid;
+    grid-template-columns: 1fr 260px;
+    min-height: 340px;
+  }
+
+  .mockup-preview {
+    background: #060606;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 340px;
+  }
+
+  .preview-screen {
+    width: 76%;
+    aspect-ratio: 16/9;
+    background: #111;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .preview-screen-inner {
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(135deg, #141414 0%, #1a1a1a 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .preview-play {
+    width: 44px; height: 44px;
+    background: rgba(200,245,90,0.15);
+    border: 1px solid rgba(200,245,90,0.3);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  .preview-play svg { width: 16px; height: 16px; fill: var(--accent); margin-left: 2px; }
+
+  .preview-time-overlay {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    padding: 8px 10px 6px;
+    background: linear-gradient(transparent, rgba(0,0,0,0.8));
+  }
+
+  .timeline-bar {
+    height: 3px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 2px;
+    position: relative;
+    margin-bottom: 4px;
+  }
+
+  .timeline-progress {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 38%;
+    background: var(--accent);
+    border-radius: 2px;
+  }
+
+  .timeline-thumb {
+    position: absolute;
+    right: 0; top: 50%;
+    transform: translateY(-50%);
+    width: 10px; height: 10px;
+    background: var(--accent);
+    border-radius: 50%;
+    box-shadow: 0 0 8px var(--accent);
+  }
+
+  .preview-tc {
+    font-size: 10px;
+    color: var(--text-subtle);
+    display: flex;
+    justify-content: space-between;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mockup-sidebar {
+    background: var(--bg3);
+    border-left: 1px solid var(--border);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .sidebar-label {
+    font-size: 10px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-subtle);
+    margin-bottom: 6px;
+  }
+
+  .cuts-list { display: flex; flex-direction: column; gap: 6px; }
+
+  .cut-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    background: var(--bg2);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 12px;
+  }
+
+  .cut-tag {
+    width: 8px; height: 8px;
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+
+  .cut-tag-removed { background: #ff5757; }
+  .cut-tag-kept { background: var(--accent); }
+
+  .cut-label { color: var(--text-muted); flex: 1; }
+  .cut-time { color: var(--text-subtle); font-size: 11px; font-variant-numeric: tabular-nums; }
+
+  .ai-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(200,245,90,0.2);
+    border-radius: 10px;
+  }
+
+  .ai-chip-icon {
+    width: 24px; height: 24px;
+    background: var(--accent);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .ai-chip-icon svg { width: 14px; height: 14px; }
+
+  .ai-chip-text { font-size: 11px; color: var(--accent); font-weight: 500; line-height: 1.3; }
+
+  /* ── SECTION COMMON ── */
+  section { padding: 120px 24px; }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  .section-label {
+    font-size: 11px;
+    font-weight: 500;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--accent);
+    margin-bottom: 16px;
+  }
+
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(36px, 5vw, 58px);
+    font-weight: 700;
+    line-height: 1.05;
+    letter-spacing: -1.5px;
+    color: var(--text);
+    margin-bottom: 20px;
+  }
+
+  .section-desc {
+    font-size: 18px;
+    color: var(--text-muted);
+    font-weight: 300;
+    max-width: 520px;
+    line-height: 1.65;
+  }
+
+  /* ── LOGOS STRIP ── */
+  .logos-strip {
+    padding: 40px 24px 60px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logos-label {
+    text-align: center;
+    font-size: 12px;
+    color: var(--text-subtle);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 28px;
+  }
+
+  .logos-track {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 48px;
+    flex-wrap: wrap;
+  }
+
+  .logo-item {
+    font-family: 'Syne', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-subtle);
+    letter-spacing: -0.5px;
+    transition: color 0.2s;
+    cursor: default;
+  }
+
+  .logo-item:hover { color: var(--text-muted); }
+
+  /* ── HOW IT WORKS ── */
+  .steps-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    margin-top: 64px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+
+  .step-card {
+    background: var(--bg2);
+    padding: 40px 36px;
+    position: relative;
+    transition: background 0.3s;
+  }
+
+  .step-card:hover { background: var(--bg3); }
+
+  .step-card + .step-card { border-left: 1px solid var(--border); }
+
+  .step-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-subtle);
+    letter-spacing: 2px;
+    margin-bottom: 24px;
+  }
+
+  .step-icon {
+    width: 48px; height: 48px;
+    border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 24px;
+    border: 1px solid var(--border);
+  }
+
+  .step-icon svg { width: 22px; height: 22px; }
+
+  .step-icon-upload { background: rgba(55,138,221,0.08); }
+  .step-icon-upload svg { stroke: #378add; }
+
+  .step-icon-ai { background: var(--accent-dim); }
+  .step-icon-ai svg { stroke: var(--accent); }
+
+  .step-icon-export { background: rgba(99,153,34,0.08); }
+  .step-icon-export svg { stroke: #639922; }
+
+  .step-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 10px;
+    letter-spacing: -0.4px;
+  }
+
+  .step-desc {
+    font-size: 14px;
+    color: var(--text-muted);
+    line-height: 1.65;
+    font-weight: 300;
+  }
+
+  /* ── FEATURES ── */
+  #features { background: var(--bg); }
+
+  .features-intro {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 80px;
+    align-items: end;
+    margin-bottom: 72px;
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+
+  .feature-card {
+    background: var(--bg2);
+    padding: 36px;
+    transition: background 0.25s;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .feature-card:nth-child(2n) { border-right: none; }
+  .feature-card:nth-child(n+3) { border-bottom: none; }
+
+  .feature-card:hover { background: #131313; }
+
+  .feature-icon {
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(200,245,90,0.15);
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 20px;
+  }
+
+  .feature-icon svg { width: 18px; height: 18px; stroke: var(--accent); }
+
+  .feature-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 17px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    letter-spacing: -0.3px;
+  }
+
+  .feature-desc { font-size: 14px; color: var(--text-muted); line-height: 1.65; font-weight: 300; }
+
+  /* ── STATS ── */
+  .stats-section {
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 80px 24px;
+  }
+
+  .stats-grid {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0;
+  }
+
+  .stat-item {
+    padding: 40px 32px;
+    border-right: 1px solid var(--border);
+    text-align: center;
+  }
+
+  .stat-item:last-child { border-right: none; }
+
+  .stat-num {
+    font-family: 'Syne', sans-serif;
+    font-size: 52px;
+    font-weight: 800;
+    color: var(--text);
+    letter-spacing: -2px;
+    line-height: 1;
+    margin-bottom: 8px;
+  }
+
+  .stat-num span { color: var(--accent); }
+
+  .stat-label { font-size: 14px; color: var(--text-muted); font-weight: 300; }
+
+  /* ── PRICING ── */
+  #pricing { background: var(--bg); }
+
+  .pricing-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    margin-top: 64px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+  }
+
+  .pricing-card {
+    background: var(--bg2);
+    padding: 40px 36px;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    transition: background 0.25s;
+  }
+
+  .pricing-card + .pricing-card { border-left: 1px solid var(--border); }
+
+  .pricing-card.featured {
+    background: #0e1a00;
+    border-color: rgba(200,245,90,0.2);
+  }
+
+  .pricing-badge {
+    position: absolute;
+    top: 24px; right: 24px;
+    padding: 4px 10px;
+    background: var(--accent);
+    color: #0a0a0a;
+    border-radius: 100px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+
+  .pricing-plan {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    color: var(--text-muted);
+    margin-bottom: 20px;
+  }
+
+  .pricing-featured .pricing-plan { color: var(--accent); }
+
+  .pricing-price {
+    font-family: 'Syne', sans-serif;
+    font-size: 48px;
+    font-weight: 800;
+    letter-spacing: -2px;
+    color: var(--text);
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .pricing-price sup { font-size: 20px; font-weight: 500; vertical-align: super; letter-spacing: 0; }
+
+  .pricing-period { font-size: 13px; color: var(--text-subtle); margin-bottom: 28px; }
+
+  .pricing-divider { height: 1px; background: var(--border); margin-bottom: 28px; }
+
+  .pricing-features { list-style: none; display: flex; flex-direction: column; gap: 12px; flex: 1; margin-bottom: 32px; }
+
+  .pricing-features li {
+    display: flex; align-items: flex-start; gap: 10px;
+    font-size: 14px; color: var(--text-muted); font-weight: 300;
+  }
+
+  .pricing-features li::before {
+    content: '';
+    width: 16px; height: 16px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(200,245,90,0.25);
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 2px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 24 24' fill='none' stroke='%23c8f55a' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 10px;
+  }
+
+  .btn-pricing {
+    padding: 14px 24px;
+    border-radius: var(--radius);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+    font-family: 'DM Sans', sans-serif;
+    text-align: center;
+    text-decoration: none;
+    display: block;
+  }
+
+  .btn-pricing-ghost {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+  }
+
+  .btn-pricing-ghost:hover { border-color: rgba(255,255,255,0.25); background: rgba(255,255,255,0.04); }
+
+  .btn-pricing-primary {
+    background: var(--accent);
+    color: #0a0a0a;
+  }
+
+  .btn-pricing-primary:hover { background: var(--accent2); transform: translateY(-1px); box-shadow: 0 8px 24px rgba(200,245,90,0.2); }
+
+  /* ── CTA SECTION ── */
+  .cta-section {
+    padding: 120px 24px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cta-glow {
+    position: absolute;
+    bottom: -100px; left: 50%;
+    transform: translateX(-50%);
+    width: 600px; height: 400px;
+    background: radial-gradient(ellipse, rgba(200,245,90,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .cta-box {
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 72px 64px;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    position: relative;
+  }
+
+  .cta-box::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    border-radius: var(--radius-xl);
+    background: linear-gradient(135deg, rgba(200,245,90,0.15), transparent 50%, transparent);
+    pointer-events: none;
+  }
+
+  .cta-title {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(32px, 4vw, 48px);
+    font-weight: 700;
+    letter-spacing: -1px;
+    margin-bottom: 16px;
+    line-height: 1.1;
+  }
+
+  .cta-sub { font-size: 17px; color: var(--text-muted); font-weight: 300; margin-bottom: 40px; }
+
+  .cta-actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+  /* ── FOOTER ── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 48px 48px 40px;
+  }
+
+  .footer-inner {
+    max-width: 1100px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 24px;
+  }
+
+  .footer-logo {
+    font-family: 'Syne', sans-serif;
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--text);
+    text-decoration: none;
+  }
+
+  .footer-links {
+    display: flex;
+    gap: 28px;
+    list-style: none;
+  }
+
+  .footer-links a {
+    color: var(--text-subtle);
+    text-decoration: none;
+    font-size: 13px;
+    transition: color 0.2s;
+  }
+
+  .footer-links a:hover { color: var(--text-muted); }
+
+  .footer-copy { font-size: 12px; color: var(--text-subtle); }
+
+  /* ── SCROLL REVEAL ── */
+  .reveal { opacity: 0; transform: translateY(24px); }
+
+  /* ── MOBILE ── */
+  @media (max-width: 768px) {
+    nav { padding: 16px 20px; }
+    .nav-links { display: none; }
+
+    .hero { padding: 120px 20px 80px; }
+    .hero h1 { letter-spacing: -2px; }
+
+    .mockup-body { grid-template-columns: 1fr; }
+    .mockup-sidebar { display: none; }
+
+    .steps-grid { grid-template-columns: 1fr; }
+    .step-card + .step-card { border-left: none; border-top: 1px solid var(--border); }
+
+    .features-intro { grid-template-columns: 1fr; gap: 32px; }
+    .features-grid { grid-template-columns: 1fr; }
+    .feature-card { border-right: none !important; }
+    .feature-card:nth-child(n+3) { border-bottom: 1px solid var(--border); }
+    .feature-card:last-child { border-bottom: none; }
+
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .stat-item { border-bottom: 1px solid var(--border); }
+    .stat-item:nth-child(2n) { border-right: none; }
+
+    .pricing-grid { grid-template-columns: 1fr; }
+    .pricing-card + .pricing-card { border-left: none; border-top: 1px solid var(--border); }
+
+    .cta-box { padding: 44px 28px; }
+
+    footer { padding: 32px 20px; }
+    .footer-inner { flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav id="nav">
+  <a href="#" class="nav-logo">
+    <div class="nav-logo-icon">
+      <svg viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M3 9L8 4L13 9L8 14L3 9Z" fill="#0a0a0a"/>
+        <path d="M9 5V13M7 7L11 11M11 7L7 11" stroke="#0a0a0a" stroke-width="1.2" stroke-linecap="round"/>
+      </svg>
+    </div>
+    Auto Cut
+  </a>
+  <ul class="nav-links">
+    <li><a href="#how-it-works">Como funciona</a></li>
+    <li><a href="#features">Recursos</a></li>
+    <li><a href="#pricing">Planos</a></li>
+  </ul>
+  <div class="nav-cta">
+    <a href="#" class="btn-nav btn-nav-ghost">Entrar</a>
+    <a href="#" class="btn-nav btn-nav-primary">Começar grátis →</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-glow"></div>
+  <div class="hero-badge">
+    <span class="hero-badge-dot"></span>
+    Powered by IA — Agora com detecção de cenas
+  </div>
+  <h1>Edição de vídeo<em>no piloto automático.</em></h1>
+  <p class="hero-sub">O Auto Cut usa IA para remover silêncios, cortar pausas e gerar vídeos polidos em segundos. Menos tempo editando, mais tempo criando.</p>
+  <div class="hero-actions">
+    <a href="#" class="btn-primary">Começar gratuitamente →</a>
+    <a href="#how-it-works" class="btn-secondary">Ver como funciona</a>
+  </div>
+  <div class="hero-mockup">
+    <div class="mockup-frame">
+      <div class="mockup-topbar">
+        <div class="topbar-dots">
+          <span class="dot-r"></span>
+          <span class="dot-y"></span>
+          <span class="dot-g"></span>
+        </div>
+        <div class="topbar-title">Auto Cut — editor.autocut.ai</div>
+      </div>
+      <div class="mockup-body">
+        <div class="mockup-preview">
+          <div class="preview-screen">
+            <div class="preview-screen-inner">
+              <div class="preview-play">
+                <svg viewBox="0 0 16 16"><polygon points="5,3 13,8 5,13"/></svg>
+              </div>
+            </div>
+            <div class="preview-time-overlay">
+              <div class="timeline-bar">
+                <div class="timeline-progress">
+                  <div class="timeline-thumb"></div>
+                </div>
+              </div>
+              <div class="preview-tc">
+                <span>0:38</span>
+                <span>1:42</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="mockup-sidebar">
+          <div>
+            <div class="sidebar-label">Cortes detectados</div>
+            <div class="cuts-list">
+              <div class="cut-item">
+                <div class="cut-tag cut-tag-removed"></div>
+                <div class="cut-label">Silêncio</div>
+                <div class="cut-time">0:04–0:07</div>
+              </div>
+              <div class="cut-item">
+                <div class="cut-tag cut-tag-kept"></div>
+                <div class="cut-label">Fala</div>
+                <div class="cut-time">0:07–0:38</div>
+              </div>
+              <div class="cut-item">
+                <div class="cut-tag cut-tag-removed"></div>
+                <div class="cut-label">Pausa longa</div>
+                <div class="cut-time">0:38–0:41</div>
+              </div>
+              <div class="cut-item">
+                <div class="cut-tag cut-tag-kept"></div>
+                <div class="cut-label">Fala</div>
+                <div class="cut-time">0:41–1:12</div>
+              </div>
+              <div class="cut-item">
+                <div class="cut-tag cut-tag-removed"></div>
+                <div class="cut-label">Ruído</div>
+                <div class="cut-time">1:12–1:14</div>
+              </div>
+            </div>
+          </div>
+          <div class="ai-chip">
+            <div class="ai-chip-icon">
+              <svg viewBox="0 0 14 14" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="7" cy="7" r="2.5" fill="#0a0a0a"/>
+                <path d="M7 1V3M7 11V13M1 7H3M11 7H13M2.93 2.93L4.34 4.34M9.66 9.66L11.07 11.07M2.93 11.07L4.34 9.66M9.66 4.34L11.07 2.93" stroke="#0a0a0a" stroke-width="1.2" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="ai-chip-text">IA processou 11 cortes — economia de 23s</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- LOGOS -->
+
+
+<!-- HOW IT WORKS -->
+<section id="how-it-works">
+  <div class="container">
+    <p class="section-label reveal">Como funciona</p>
+    <h2 class="section-title reveal">Três passos.<br>Resultado profissional.</h2>
+    <div class="steps-grid">
+      <div class="step-card reveal">
+        <div class="step-num">01</div>
+        <div class="step-icon step-icon-upload">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="17 8 12 3 7 8"/>
+            <line x1="12" y1="3" x2="12" y2="15"/>
+          </svg>
+        </div>
+        <div class="step-title">Faça upload do vídeo</div>
+        <div class="step-desc">Arraste e solte qualquer arquivo de vídeo — MP4, MOV, MKV ou até links do YouTube e Loom.</div>
+      </div>
+      <div class="step-card reveal">
+        <div class="step-num">02</div>
+        <div class="step-icon step-icon-ai">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+          </svg>
+        </div>
+        <div class="step-title">A IA analisa e corta</div>
+        <div class="step-desc">Nosso modelo detecta silêncios, hesitações e erros — e remove automaticamente em segundos.</div>
+      </div>
+      <div class="step-card reveal">
+        <div class="step-num">03</div>
+        <div class="step-icon step-icon-export">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+            <polyline points="7 10 12 15 17 10"/>
+            <line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+        </div>
+        <div class="step-title">Exporte e publique</div>
+        <div class="step-desc">Baixe em alta qualidade ou exporte direto para YouTube, Instagram e TikTok com um clique.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- STATS -->
+<div class="stats-section">
+  <div class="stats-grid">
+    <div class="stat-item reveal">
+      <div class="stat-num">10<span>×</span></div>
+      <div class="stat-label">mais rápido que edição manual</div>
+    </div>
+    <div class="stat-item reveal">
+      <div class="stat-num">98<span>%</span></div>
+      <div class="stat-label">precisão na detecção de silêncios</div>
+    </div>
+    <div class="stat-item reveal">
+      <div class="stat-num">2<span></span></div>
+      <div class="stat-label">criadores usando todo mês</div>
+    </div>
+    <div class="stat-item reveal">
+      <div class="stat-num">12<span></span></div>
+      <div class="stat-label">vídeos processados até hoje</div>
+    </div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section id="features">
+  <div class="container">
+    <div class="features-intro">
+      <div>
+        <p class="section-label reveal">Recursos</p>
+        <h2 class="section-title reveal">Tudo que você<br>precisa para editar.</h2>
+      </div>
+      <p class="section-desc reveal">Do corte automático à transcrição e legenda, o Auto Cut cobre todo o seu fluxo de edição com tecnologia de IA de ponta.</p>
+    </div>
+    <div class="features-grid">
+      <div class="feature-card reveal">
+        <div class="feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 18V5l12-2v13"/>
+            <circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>
+          </svg>
+        </div>
+        <div class="feature-title">Remoção inteligente de silêncio</div>
+        <div class="feature-desc">Detecta e remove pausas e silêncios com alta precisão, mantendo o ritmo natural da fala.</div>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+          </svg>
+        </div>
+        <div class="feature-title">Transcrição automática</div>
+        <div class="feature-desc">Gera transcrição completa e editável em mais de 30 idiomas, com timestamps precisos.</div>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="7" width="20" height="15" rx="2" ry="2"/>
+            <polyline points="17 2 12 7 7 2"/>
+          </svg>
+        </div>
+        <div class="feature-title">Legendas automáticas</div>
+        <div class="feature-desc">Adiciona legendas estilizadas e sincronizadas ao vídeo, prontas para redes sociais.</div>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+        </div>
+        <div class="feature-title">Processamento em tempo real</div>
+        <div class="feature-desc">Analisa vídeos em minutos, não horas. Nossa infraestrutura escala conforme seu volume.</div>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+          </svg>
+        </div>
+        <div class="feature-title">Análise de qualidade de áudio</div>
+        <div class="feature-desc">Identifica ruídos, eco e cortes abruptos para garantir um áudio limpo e profissional.</div>
+      </div>
+      <div class="feature-card reveal">
+        <div class="feature-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/>
+          </svg>
+        </div>
+        <div class="feature-title">Dashboard de métricas</div>
+        <div class="feature-desc">Acompanhe tempo economizado, vídeos processados e padrões de edição ao longo do tempo.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section id="pricing">
+  <div class="container">
+    <p class="section-label reveal">Planos</p>
+    <h2 class="section-title reveal">Simples e transparente.</h2>
+    <div class="pricing-grid">
+      <div class="pricing-card reveal">
+        <div class="pricing-plan">Starter</div>
+        <div class="pricing-price"><sup>R$</sup>0</div>
+        <div class="pricing-period">Para sempre gratuito</div>
+        <div class="pricing-divider"></div>
+        <ul class="pricing-features">
+          <li>5 vídeos por mês</li>
+          <li>Até 10 minutos por vídeo</li>
+          <li>Remoção de silêncios</li>
+          <li>Exportação em 720p</li>
+          <li>Transcrição básica</li>
+        </ul>
+        <a href="#" class="btn-pricing btn-pricing-ghost">Começar grátis</a>
+      </div>
+      <div class="pricing-card featured reveal">
+        <span class="pricing-badge">Popular</span>
+        <div class="pricing-plan" style="color: var(--accent);">Pro</div>
+        <div class="pricing-price"><sup>R$</sup>79</div>
+        <div class="pricing-period">por mês, cobrado anualmente</div>
+        <div class="pricing-divider"></div>
+        <ul class="pricing-features">
+          <li>100 vídeos por mês</li>
+          <li>Até 2 horas por vídeo</li>
+          <li>Todos os recursos de IA</li>
+          <li>Exportação em 4K</li>
+          <li>Legendas automáticas</li>
+          <li>Integrações (YouTube, TikTok)</li>
+          <li>Suporte prioritário</li>
+        </ul>
+        <a href="#" class="btn-pricing btn-pricing-primary">Assinar Pro →</a>
+      </div>
+      <div class="pricing-card reveal">
+        <div class="pricing-plan">Business</div>
+        <div class="pricing-price"><sup>R$</sup>249</div>
+        <div class="pricing-period">por mês, cobrado anualmente</div>
+        <div class="pricing-divider"></div>
+        <ul class="pricing-features">
+          <li>Vídeos ilimitados</li>
+          <li>Duração ilimitada</li>
+          <li>API de acesso completo</li>
+          <li>Multi-usuários (até 10)</li>
+          <li>SLA garantido</li>
+          <li>Onboarding dedicado</li>
+          <li>Faturamento PJ</li>
+        </ul>
+        <a href="#" class="btn-pricing btn-pricing-ghost">Falar com vendas</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section">
+  <div class="cta-glow"></div>
+  <div class="cta-box reveal">
+    <h2 class="cta-title">Pronto para editar<br>no piloto automático?</h2>
+    <p class="cta-sub">Comece gratuitamente. Sem cartão de crédito. Sem complicação.</p>
+    <div class="cta-actions">
+      <a href="#" class="btn-primary">Criar conta grátis →</a>
+      <a href="#" class="btn-secondary">Ver demo</a>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-inner">
+    <a href="#" class="footer-logo">Auto Cut</a>
+    <ul class="footer-links">
+      <li><a href="#" onclick="openModal('privacy'); return false;">Privacy Policy</a></li>
+      <li><a href="#" onclick="openModal('terms'); return false;">Terms of Service</a></li>
+      <li><a href="#" onclick="openModal('contact'); return false;">Contact</a></li>
+    </ul>
+    <p class="footer-copy">© 2025 Auto Cut. Todos os direitos reservados.</p>
+  </div>
+</footer>
+
+<!-- ── MODALS ── -->
+<style>
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9000;
+    background: rgba(0,0,0,0.75);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+
+  .modal-overlay.is-open {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .modal {
+    background: var(--bg2);
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-xl);
+    width: 100%;
+    max-width: 620px;
+    max-height: 82vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 40px 120px rgba(0,0,0,0.8), 0 0 0 1px rgba(255,255,255,0.04);
+    transform: translateY(20px) scale(0.98);
+    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1), opacity 0.25s ease;
+    opacity: 0;
+    overflow: hidden;
+  }
+
+  .modal-overlay.is-open .modal {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px 28px 20px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .modal-tabs {
+    display: flex;
+    gap: 4px;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 4px;
+  }
+
+  .modal-tab {
+    padding: 7px 16px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.18s;
+    border: none;
+    background: transparent;
+    font-family: 'DM Sans', sans-serif;
+    white-space: nowrap;
+  }
+
+  .modal-tab:hover { color: var(--text); }
+
+  .modal-tab.active {
+    background: var(--bg2);
+    color: var(--text);
+    border: 1px solid var(--border-strong);
+  }
+
+  .modal-close {
+    width: 34px; height: 34px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    line-height: 1;
+    transition: all 0.18s;
+    flex-shrink: 0;
+    font-family: monospace;
+  }
+
+  .modal-close:hover { background: var(--bg3); color: var(--text); border-color: var(--border-strong); }
+
+  .modal-body {
+    padding: 28px 28px 32px;
+    overflow-y: auto;
+    flex: 1;
+    scroll-behavior: smooth;
+  }
+
+  .modal-body::-webkit-scrollbar { width: 4px; }
+  .modal-body::-webkit-scrollbar-track { background: transparent; }
+  .modal-body::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 2px; }
+
+  .modal-panel { display: none; }
+  .modal-panel.active { display: block; }
+
+  .modal-panel-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: var(--text);
+    margin-bottom: 20px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .modal-section {
+    margin-bottom: 24px;
+  }
+
+  .modal-section-title {
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  .modal-section p {
+    font-size: 14px;
+    color: var(--text-muted);
+    line-height: 1.7;
+    font-weight: 300;
+    margin-bottom: 8px;
+  }
+
+  .modal-section ul {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    margin-top: 4px;
+  }
+
+  .modal-section ul li {
+    font-size: 14px;
+    color: var(--text-muted);
+    font-weight: 300;
+    padding-left: 18px;
+    position: relative;
+    line-height: 1.6;
+  }
+
+  .modal-section ul li::before {
+    content: '–';
+    position: absolute;
+    left: 0;
+    color: var(--text-subtle);
+  }
+
+  .modal-link {
+    color: var(--accent);
+    text-decoration: none;
+    font-weight: 400;
+  }
+  .modal-link:hover { text-decoration: underline; }
+
+  .modal-api-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(200,245,90,0.2);
+    border-radius: 100px;
+    font-size: 12px;
+    color: var(--accent);
+    font-weight: 500;
+    margin-bottom: 12px;
+  }
+
+  .contact-card {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .contact-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .contact-icon {
+    width: 38px; height: 38px;
+    border-radius: 10px;
+    background: var(--accent-dim);
+    border: 1px solid rgba(200,245,90,0.15);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .contact-icon svg { width: 16px; height: 16px; stroke: var(--accent); }
+
+  .contact-label { font-size: 11px; color: var(--text-subtle); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 2px; }
+  .contact-value { font-size: 14px; color: var(--text); font-weight: 400; }
+  .contact-value a { color: var(--accent); text-decoration: none; }
+  .contact-value a:hover { text-decoration: underline; }
+
+  @media (max-width: 600px) {
+    .modal { max-height: 90vh; border-radius: var(--radius-lg); }
+    .modal-tabs { gap: 2px; }
+    .modal-tab { padding: 6px 11px; font-size: 12px; }
+    .modal-header { padding: 18px 18px 14px; flex-wrap: wrap; gap: 12px; }
+    .modal-body { padding: 20px 18px 24px; }
+  }
+</style>
+
+<!-- Modal Overlay -->
+<div class="modal-overlay" id="modalOverlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal" id="modal">
+    <div class="modal-header">
+      <div class="modal-tabs">
+        <button class="modal-tab active" onclick="switchTab('privacy')" id="tab-privacy">Privacy Policy</button>
+        <button class="modal-tab" onclick="switchTab('terms')" id="tab-terms">Terms of Service</button>
+        <button class="modal-tab" onclick="switchTab('contact')" id="tab-contact">Contact</button>
+      </div>
+      <button class="modal-close" onclick="closeModal()" aria-label="Fechar">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <!-- PRIVACY -->
+      <div class="modal-panel active" id="panel-privacy">
+        <div class="modal-panel-title">Auto Cut Privacy Policy</div>
+        <div class="modal-section">
+          <p>Auto Cut respects user privacy and is committed to protecting user data.</p>
+        </div>
+        <div class="modal-section">
+          <div class="modal-section-title">Information We Collect</div>
+          <p>Auto Cut may collect:</p>
+          <ul>
+            <li>Google account authentication information</li>
+            <li>YouTube channel authorization data</li>
+            <li>Video metadata provided by users</li>
+            <li>Basic usage and technical information required for application functionality</li>
+          </ul>
+        </div>
+        <div class="modal-section">
+          <div class="modal-section-title">How We Use Information</div>
+          <p>The collected information is used exclusively for:</p>
+          <ul>
+            <li>Uploading videos to YouTube</li>
+            <li>Managing video metadata and scheduling</li>
+            <li>Providing creator workflow management features</li>
+            <li>Maintaining platform security and reliability</li>
+          </ul>
+        </div>
+        <div class="modal-section">
+          <div class="modal-section-title">Data Sharing</div>
+          <p>Auto Cut does not sell, rent, or share user data with third parties for advertising purposes.</p>
+        </div>
+        <div class="modal-section">
+          <div class="modal-section-title">Data Security</div>
+          <p>We implement reasonable security measures to protect authenticated user information and API access tokens.</p>
+        </div>
+        <div class="modal-section">
+          <div class="modal-section-title">API Services</div>
+          <div class="modal-api-badge">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            YouTube API Services
+          </div>
+          <p>Auto Cut uses YouTube API Services. By using Auto Cut, users also agree to the:</p>
+          <ul>
+            <li><a href="https://www.youtube.com/t/terms" target="_blank" class="modal-link">YouTube Terms of Service</a></li>
+            <li><a href="https://policies.google.com/privacy" target="_blank" class="modal-link">Google Privacy Policy</a></li>
+          </ul>
+        </div>
+        <div class="modal-section">
+          <div class="modal-section-title">Contact</div>
+          <p>For questions regarding this Privacy Policy: <a href="mailto:autocut.contact@gmail.com" class="modal-link">autocut.contact@gmail.com</a></p>
+        </div>
+      </div>
+
+      <!-- TERMS -->
+      <div class="modal-panel" id="panel-terms">
+        <div class="modal-panel-title">Auto Cut Terms of Service</div>
+        <div class="modal-section">
+          <p>By using Auto Cut, you agree to the following terms.</p>
+        </div>
+        <div class="modal-section">
+          <div class="modal-section-title">Service Description</div>
+          <p>Auto Cut is a creator productivity tool designed to assist users with YouTube video uploads, scheduling, and publishing workflow management.</p>
+        </div>
+        <div class="modal-section">
+          <div class="modal-section-title">User Responsibilities</div>
+          <p>Users are responsible for:</p>
+          <ul>
+            <li>The content they upload</li>
+            <li>Compliance with YouTube policies</li>
+            <li>Maintaining the security of their Google account</li>
+          </ul>
+        </div>
+        <div class="modal-section">
+          <div class="modal-section-title">Prohibited Activities</div>
+          <p>Users may not use Auto Cut for:</p>
+          <ul>
+            <li>Spam or misleading content</li>
+            <li>Artificial engagement manipulation</li>
+            <li>Unauthorized access to accounts</li>
+            <li>Violations of YouTube Terms of Service</li>
+          </ul>
+        </div>
+        <div class="modal-section">
+          <div class="modal-section-title">API Usage</div>
+          <div class="modal-api-badge">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+            YouTube API Services
+          </div>
+          <p>Auto Cut uses YouTube API Services in compliance with <a href="https://developers.google.com/youtube/terms/api-services-terms-of-service" target="_blank" class="modal-link">YouTube API Services Terms of Service</a>.</p>
+        </div>
+        <div class="modal-section">
+          <div class="modal-section-title">Limitation of Liability</div>
+          <p>Auto Cut is provided "as is" without warranties of any kind. We are not responsible for losses resulting from platform interruptions or third-party service issues.</p>
+        </div>
+        <div class="modal-section">
+          <div class="modal-section-title">Contact</div>
+          <p><a href="mailto:autocut.contact@gmail.com" class="modal-link">autocut.contact@gmail.com</a></p>
+        </div>
+      </div>
+
+      <!-- CONTACT -->
+      <div class="modal-panel" id="panel-contact">
+        <div class="modal-panel-title">Auto Cut Contact Information</div>
+        <div class="contact-card">
+          <div class="contact-row">
+            <div class="contact-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                <polyline points="22,6 12,13 2,6"/>
+              </svg>
+            </div>
+            <div>
+              <div class="contact-label">Email</div>
+              <div class="contact-value"><a href="mailto:autocut.contact@gmail.com">autocut.contact@gmail.com</a></div>
+            </div>
+          </div>
+          <div style="height:1px; background: var(--border);"></div>
+          <div class="contact-row">
+            <div class="contact-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                <circle cx="12" cy="10" r="3"/>
+              </svg>
+            </div>
+            <div>
+              <div class="contact-label">Location</div>
+              <div class="contact-value">Atibaia, São Paulo, Brazil</div>
+            </div>
+          </div>
+          <div style="height:1px; background: var(--border);"></div>
+          <div class="contact-row">
+            <div class="contact-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+              </svg>
+            </div>
+            <div>
+              <div class="contact-label">Project</div>
+              <div class="contact-value">Auto Cut — Creator productivity &amp; YouTube workflow management</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+gsap.registerPlugin(ScrollTrigger);
+
+// Hero entrance
+const tl = gsap.timeline({ delay: 0.2 });
+tl.to('.hero-badge', { opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' })
+  .to('.hero h1',    { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' }, '-=0.3')
+  .to('.hero-sub',   { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' }, '-=0.4')
+  .to('.hero-actions',{ opacity: 1, y: 0, duration: 0.6, ease: 'power2.out' }, '-=0.4')
+  .to('.hero-mockup', { opacity: 1, y: 0, duration: 0.8, ease: 'power2.out' }, '-=0.3');
+
+// Scroll reveals
+gsap.utils.toArray('.reveal').forEach((el, i) => {
+  gsap.to(el, {
+    opacity: 1,
+    y: 0,
+    duration: 0.65,
+    ease: 'power2.out',
+    scrollTrigger: {
+      trigger: el,
+      start: 'top 88%',
+      toggleActions: 'play none none none'
+    },
+    delay: (i % 3) * 0.08
+  });
+});
+
+// Nav shrink on scroll
+const nav = document.getElementById('nav');
+window.addEventListener('scroll', () => {
+  nav.style.padding = window.scrollY > 40 ? '12px 48px' : '20px 48px';
+});
+
+// ── MODAL LOGIC ──
+function openModal(tab) {
+  switchTab(tab || 'privacy');
+  const overlay = document.getElementById('modalOverlay');
+  overlay.classList.add('is-open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+  const overlay = document.getElementById('modalOverlay');
+  overlay.classList.remove('is-open');
+  document.body.style.overflow = '';
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.modal-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.modal-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+  const body = document.querySelector('.modal-body');
+  if (body) body.scrollTop = 0;
+}
+
+// Close on overlay click
+document.getElementById('modalOverlay').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+
+// Close on Escape key
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') closeModal();
+});
+
+// ── TIMELINE ANIMATION ──
+// Timeline animation on mockup
+const progress = document.querySelector('.timeline-progress');
+const thumb = document.querySelector('.timeline-thumb');
+let pct = 38;
+let dir = 1;
+setInterval(() => {
+  pct += dir * 0.3;
+  if (pct >= 85) dir = -1;
+  if (pct <= 10) dir = 1;
+  progress.style.width = pct + '%';
+}, 50);
+</script>
+
+</body>
+</html>
